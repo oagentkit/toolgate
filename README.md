@@ -11,6 +11,8 @@ go get github.com/oagentkit/toolgate
 | `toolprior` | 工具优先级三层约束（收紧语义，下层已设的限制不得放宽） |
 | `toolsched` | 注解驱动的工具并发调度（依赖分层 + 并行切组；**不做语义去重**——见 toolsched 包注释） |
 | `policy` | 操作审计门：敏感工具调用的策略判定；协议层失败分类 → 处置层类别的机械映射（`mcpkit` 的 `ErrorKind` → `guardx/toolfail` 的 `Class`） |
+| `gatecheck` | 审批层与沙箱层的**联合判据**：沙箱强制 + 审批策略两层都同意才放行（deny > 需人审 > 档位不足 > plan_only 单列，fail-closed）；`Guard`/`ExecuteAndRun` 判据与执行焊死（判过的后端 = 实际跑的后端），`Managed` 受管后端把判据钉进 `Exec` 内部不可绕过 |
+| `preset` | 命名权限预设：把「隔离档位 × 审批模式 × 出口策略」三件散参数收成**具名、只读、加载期自检**的整份配置（三面全松必须显式 `Unsafe` + 理由；语义同组合撞名即拒；`Resolve` 未登记名字报错不降级） |
 
 ## 定位
 
