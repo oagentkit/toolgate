@@ -24,10 +24,9 @@ package toolsched
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"github.com/oekit/concurrency/async"
 	"github.com/oekit/concurrency/syncx"
+	"github.com/oekit/pkg/errors"
 	"sync"
 )
 
@@ -147,21 +146,41 @@ func (s *Scheduler) canRunInParallel(c Call) bool {
 	return s.ReadOnlyTools[c.Name]
 }
 
+// 调用图校验的四类**确定性输入错误**哨兵（oagentkit/toolgate#177）。
+//
+// 为什么要有哨兵：这四种形态都是模型/装配产出的坏调用图，处置各不相同
+// （重试模型 / 修装配 / 拒绝任务）——此前宿主无法程序化分流，只能解析中文
+// 文案，而文案即协议，一改即静默失效（同款：tools#178「拿文案当协议」）。
+// 哨兵先例见 mcpkit 的 ErrNotConnected（mcpkit/mcp/lease.go）。
+//
+// 文案口径：原消息逐字保留在**前缀**里（既有按中文文案匹配的调用方零感知），
+// 哨兵分类缀在其后（Wrapf 语义：msg: cause）——分流走 errors.Is，不再靠文案。
+var (
+	// ErrMissingID 调用缺 ID（坏调用图形态之一）。
+	ErrMissingID = errors.New("toolsched: 调用缺 ID")
+	// ErrDupID 调用 ID 重复（坏调用图形态之一）。
+	ErrDupID = errors.New("toolsched: 调用 ID 重复")
+	// ErrDanglingDep 依赖不存在的调用（悬空依赖）。
+	ErrDanglingDep = errors.New("toolsched: 依赖不存在")
+	// ErrDepCycle 依赖成环（拓扑排序排不空）。
+	ErrDepCycle = errors.New("toolsched: 依赖成环")
+)
+
 func validate(calls []Call) error {
 	seen := make(map[string]bool, len(calls))
 	for i, c := range calls {
 		if c.ID == "" {
-			return fmt.Errorf("toolsched: 调用[%d] 缺 ID", i)
+			return errors.Wrapf(ErrMissingID, "toolsched: 调用[%d] 缺 ID", i)
 		}
 		if seen[c.ID] {
-			return fmt.Errorf("toolsched: 调用 ID 重复 %q", c.ID)
+			return errors.Wrapf(ErrDupID, "toolsched: 调用 ID 重复 %q", c.ID)
 		}
 		seen[c.ID] = true
 	}
 	for _, c := range calls {
 		for _, dep := range c.DependsOn {
 			if !seen[dep] {
-				return fmt.Errorf("toolsched: 调用 %q 依赖不存在的 %q", c.ID, dep)
+				return errors.Wrapf(ErrDanglingDep, "toolsched: 调用 %q 依赖不存在的 %q", c.ID, dep)
 			}
 		}
 	}
@@ -203,7 +222,7 @@ func topoSort(items []Item, byID map[string]*Item) ([]*Item, error) {
 				remaining = append(remaining, it.ID)
 			}
 		}
-		return nil, fmt.Errorf("toolsched: 依赖环（未排入: %v）", remaining)
+		return nil, errors.Wrapf(ErrDepCycle, "toolsched: 依赖环（未排入: %v）", remaining)
 	}
 	return sorted, nil
 }
@@ -423,7 +442,7 @@ func (r *runner) runOne(i int) {
 		return
 	}
 	if t.Run == nil {
-		r.record(i, Result{ID: t.ID, Name: t.Name, Err: fmt.Errorf("toolsched: 任务 %q 缺执行体", t.ID)})
+		r.record(i, Result{ID: t.ID, Name: t.Name, Err: errors.Newf("toolsched: 任务 %q 缺执行体", t.ID)})
 		return
 	}
 
@@ -487,7 +506,7 @@ func runGuarded(ctx context.Context, t *Task) (string, error) {
 	})
 	var pe *async.PanicError
 	if errors.As(err, &pe) {
-		err = fmt.Errorf("toolsched: 任务 %q 执行体 panic: %v", t.ID, pe.Value)
+		err = errors.Newf("toolsched: 任务 %q 执行体 panic: %v", t.ID, pe.Value)
 	}
 	return out, err
 }
