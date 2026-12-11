@@ -2,6 +2,24 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
+## [v0.18.0] — 2026-12-11
+
+### 新增(gatecheck,preset)：审批×沙箱联合判据 + 具名权限预设——自 goagent-kernel 上抛归位（toolgate#175）
+
+gatecheck（608 行 + 823 行测试）：审批门（本仓 policy）× 沙箱登记簿
+（guardx/sandbox）两层都同意才放行的合成判定——deny > 需人审 > 档位不足 >
+plan_only 单列的次序矩阵是跨宿主必须一致的执行安全语义；Guard/ExecuteAndRun
+判据与执行焊死，Managed 受管后端把判据钉进 Exec 内部不可绕过。
+preset（292 行 + 496 行测试）：sandbox.Level × policy.Mode × sandbox.EgressSpec
+收成具名、只读、加载期自检的整份配置（三面全松必须显式 Unsafe + 理由；
+语义同组合撞名即拒；Resolve 未登记名字报错不降级），与 gatecheck 配套上抛
+（GateRequest 的耦合随配套消解）。
+落点论证与 policy/failclass.go（mcpkit × toolfail 机械映射）同型：本仓是矩阵里
+唯一同时依赖两侧的仓，两边的原语在此会合——tier0 的 guardx 不能反向依赖
+policy 类型，落点只能是本仓。逐字等价移植（含 deny 反转/变异验证用例），
+包文档按本仓惯例拆 doc.go，README 包表 + AGENTS.md 本仓包含/仓特有纪律同步；
+oekit/pkg 转 direct require（版本不变，v0.76.0）。
+
 ## [v0.17.7] — 2026-12-11
 
 - 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.32.0
