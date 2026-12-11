@@ -1,6 +1,6 @@
 # AGENTS.md — oagentkit/toolgate
 
-> 工具治理——优先级三层约束/注解驱动并发调度/操作审计门
+> 工具治理——优先级三层约束/注解驱动并发调度/操作审计门/审批×沙箱联合判据
 > module：`github.com/oagentkit/toolgate` · org：[oagentkit = Open Agent Kit](https://github.com/oagentkit)
 > 矩阵分层：**tier 2**（集成层，依赖 tier0/tier1 + 重第三方地板）
 
@@ -10,6 +10,8 @@
 `toolprior/`
 `toolsched/`
 `policy/`
+`gatecheck/`
+`preset/`
 ```
 
 ## 硬规则
@@ -76,6 +78,15 @@ tag 必须落在 CHANGELOG 提交**之后** —— 下游 `go get` 拿到的是 
   （`Handler()`、`Stage()` 之类），这条不变量即破，须同步改测试并重新论证。
 - `Stage` 返回 error 时按**拒绝**处理，不得当作「这环管不着、跳过」——后者等于
   把一次故障静默降级成不设防。
+- **联合判据的合成次序只有一份，在 `gatecheck` 包里**（自 goagent-kernel 上抛，toolgate#175）：
+  审批门（`policy`）× 沙箱登记簿（`guardx/sandbox`）两层都同意才放行，次序固定为
+  **deny > 需人审 > 档位不足 > plan_only 单列**——deny 已否不必看档位；需人审优先于档位不足
+  （两条拒绝的处置不同：前者去问人，后者换环境，先报错一条这次调用就静默丢失）；
+  plan_only 是「只审不执行」不是拒绝。`ExecuteAndRun`/`Managed` 把判据与执行焊死
+  （判过的后端 = 实际跑的后端），任何「判完把 Provider 交出去再跑」的新出口都破这条不变量。
+- **`preset` 的自检不降级**（与 gatecheck 配套，toolgate#175）：三面全松必须显式 `Unsafe` + 理由；
+  语义相同的两个名字即拒（留痕里两个名字指同一档）；`Resolve` 未登记名字**报错**不降级——
+  降级方向不可预测，可能比意图更松。
 - **要复用判定环就调 `guardx/invoke.EvaluateStages`，不要自己再排一遍环。** 环有两份排法就会
   静默漂移：panic 归口用的 `stageInternal` 是包内未导出常量，下游既不能引用也不能可靠
   复制（硬编码字符串等于与实现耦合），漏掉的后果是「这环自己崩了」被谎报成「这环正常
