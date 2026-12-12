@@ -12,6 +12,7 @@
 `policy/`
 `gatecheck/`
 `preset/`
+`tooldisclose/`
 ```
 
 ## 硬规则

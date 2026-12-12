@@ -76,10 +76,12 @@ github.com/oagentkit/guardx v0.33.1 h1:b0DFBN7dqXsVbl8/gBh+09JkAa2/Byq5eoS3q3HXa
 github.com/oagentkit/guardx v0.33.1/go.mod h1:cKsXoolG1GN33p5XN2Yhi+rrFZ6SwyxeHtjpHd07PgM=
 github.com/oagentkit/mcpkit v0.16.1 h1:9hG8st6KraeZDUjA5Zz0HCVW0aL5cl4+Xp+pOG01doo=
 github.com/oagentkit/mcpkit v0.16.1/go.mod h1:3lQSWqPWvOAA4k21rljV6IGAhRi7Xe3Kc91LaXcuPtg=
-github.com/oekit/concurrency v0.49.0 h1:XlDb82+TUGFQOX3/poV9PZ2dWljbSzKo/ttrQ8N4Gbs=
-github.com/oekit/concurrency v0.49.0/go.mod h1:EAmYFG2rJEKx511MPHNyBy3kfMdOfOZxTyBb9I8zhj0=
-github.com/oekit/pkg v0.79.0 h1:4ijmw0kOOFFyYEqFQuixyY7K4dc7TgNLoLW/p1kMtzU=
-github.com/oekit/pkg v0.79.0/go.mod h1:Cr6sJpBX2a0gAIgLa32+NY69h/UZtuN6L1ZdXtP9upo=
+github.com/oagentkit/toolname v0.2.1 h1:NN7kCLLOpPgZEoaNXRwUSD9xf/6Huxg6D/c7yqxxZ+c=
+github.com/oagentkit/toolname v0.2.1/go.mod h1:3/bguO314dsrjqWVQwpiARwkVCUqurSk/Q7HLpYW0jY=
+github.com/oekit/concurrency v0.50.0 h1:dAqTqCFR21Z1UuhpI2ZAcZERPDuRY439Y02MKdol2so=
+github.com/oekit/concurrency v0.50.0/go.mod h1:BEOIgbO6mPEruWFZuBTnwegUAf81maMILfwQMbG7SSM=
+github.com/oekit/pkg v0.82.0 h1:9RKfC0nCadF9Ltvfjn+f+6LuSnF87HzOJiJlNtfjOnk=
+github.com/oekit/pkg v0.82.0/go.mod h1:Cr6sJpBX2a0gAIgLa32+NY69h/UZtuN6L1ZdXtP9upo=
 github.com/onsi/ginkgo v1.6.0/go.mod h1:lLunBs/Ym6LB5Z9jYTR76FiuTmxDTDusOGeTQH+WWjE=
 github.com/onsi/ginkgo v1.8.0/go.mod h1:lLunBs/Ym6LB5Z9jYTR76FiuTmxDTDusOGeTQH+WWjE=
 github.com/onsi/gomega v1.5.0/go.mod h1:ex+gbHU/CVuBBDIJjb2X0qEXbFg53c61hWP/1CpauHY=
