@@ -129,6 +129,15 @@ func (t *Table) sortedEntries(ctx context.Context) []resolvedEntry {
 
 	// 快照构建与调用方 ctx 解耦（#125）：WithoutCancel 保留 ctx 值（trace 等）
 	// 但摘掉 cancel/deadline——Info（MCP tools/list 等）跑在不失效的 ctx 上。
+	//
+	// nil ctx 兜底：标准库 context.WithoutCancel(nil) 直接 panic（"cannot
+	// create context from nil parent"）——宿主把 nil ctx 传进来（配置缺失、
+	// 默认值未填）就会在**读工具表**这条只读路径上崩掉。nil ctx 的语义就是
+	// 「没有 ctx」⇒ 按 context.Background() 处置：无值、无取消，与解耦后的
+	// 效果一致（解耦的本意正是「不受调用方取消语义影响」）。
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	buildCtx := context.WithoutCancel(ctx)
 	rs := make([]resolvedEntry, len(t.entries))
 	hadInfoErr := false
