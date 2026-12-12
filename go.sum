@@ -76,8 +76,8 @@ github.com/oagentkit/guardx v0.33.0 h1:+C3ylcM0seRkNPmXWEsl4IPYXHx/KW/c8RPcgZ3tG
 github.com/oagentkit/guardx v0.33.0/go.mod h1:zXjoSrnDafrl4Tz1hiwSs1s8N/mMrHBuR3/oiL/SPng=
 github.com/oagentkit/mcpkit v0.16.0 h1:0FgOSGf6x6nn8i4rLO2Jgme0jaV0ngE8mZ0q1r3tHCQ=
 github.com/oagentkit/mcpkit v0.16.0/go.mod h1:vusKpRfi1FG8BJfRGM4cTCbFEd3TilQoEdbClzRlumM=
-github.com/oekit/concurrency v0.48.0 h1:ohAv/0gFeEG5SMxT3FqG7dCMMESxF0N9mwdAKDqgm84=
-github.com/oekit/concurrency v0.48.0/go.mod h1:EAmYFG2rJEKx511MPHNyBy3kfMdOfOZxTyBb9I8zhj0=
+github.com/oekit/concurrency v0.49.0 h1:XlDb82+TUGFQOX3/poV9PZ2dWljbSzKo/ttrQ8N4Gbs=
+github.com/oekit/concurrency v0.49.0/go.mod h1:EAmYFG2rJEKx511MPHNyBy3kfMdOfOZxTyBb9I8zhj0=
 github.com/oekit/pkg v0.79.0 h1:4ijmw0kOOFFyYEqFQuixyY7K4dc7TgNLoLW/p1kMtzU=
 github.com/oekit/pkg v0.79.0/go.mod h1:Cr6sJpBX2a0gAIgLa32+NY69h/UZtuN6L1ZdXtP9upo=
 github.com/onsi/ginkgo v1.6.0/go.mod h1:lLunBs/Ym6LB5Z9jYTR76FiuTmxDTDusOGeTQH+WWjE=
