@@ -19,7 +19,7 @@ go get github.com/oagentkit/toolgate
 
 **tier 2** — 集成层，依赖 tier0/tier1 + 重第三方地板。
 
-- 本仓依赖的矩阵内仓：`guardx`、`mcpkit`。
+- 本仓依赖的矩阵内仓：`guardx`、`mcpkit`、`toolname`（tooldisclose 的签名净化单源，toolgate#189 收编件）。
 
 ## 外部依赖地板
 
