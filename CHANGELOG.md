@@ -2,6 +2,109 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
+## [v0.19.0] — 2026-12-13
+
+### 新增(tooldisclose)：新增渐进式工具披露 + 执行门禁（收编 goagent-kernel#660，toolgate#189）
+
+- 8 个生产文件（1178 行）+ 16 个测试文件整体随迁，零语义变更（import 面本已全上游）
+- 两类失败二分：ErrNotLoaded（在目录未取回=可恢复补披露）/ ErrNotInCatalog（不在目录=不可恢复直拒）
+- 签名派生消费 toolname 单源；stage.go 适配 guardx/invoke Stage
+- 依赖地板：oekit/pkg v0.79.0 → v0.82.0、新增 toolname v0.2.1
+- kernel 侧 Stable（v0.33.0）判据面冻结，本仓初值如实记 Experimental（drain 先例口径）
+
+### 修复(toolprior)：nil ctx 兜底——读工具表不再 panic
+
+现象
+Table.Ordered(ctx) / Table.StrategyPrompt(ctx) 传 nil ctx 时直接 panic：
+    panic: cannot create context from nil parent
+崩在 Table.sortedEntries 里的 context.WithoutCancel(ctx)。这是**公开 API**
+（Ordered / StrategyPrompt）——宿主把 nil ctx 传进来（配置缺失、默认值未填）就会
+在「读工具表」这条只读路径上崩掉，而那一行代码的设计意图恰恰是「不让首读者的
+取消语义污染快照」。
+根因
+标准库 context.WithoutCancel(nil) 按实现会 panic（cannot create context from nil
+parent）——它要取父 ctx 的值。toolprior 无条件调用它、没做 nil 兜底；而同仓
+policy 包对 nil 的处理是彻底的（未装配审计门按 fail-closed 拒绝）。方向相反：
+一个把 nil 当故障、一个把 nil 当常态。
+改了什么
+toolprior/prior.go 的 sortedEntries：调用 WithoutCancel 之前先兜底
+    if ctx == nil { ctx = context.Background() }
+nil ctx 的语义就是「没有 ctx」⇒ 按 Background 处置：无值、无取消，与解耦后的
+效果一致（解耦的本意正是「不受调用方取消语义影响」）。兜底只放在 sortedEntries
+一处 ⇒ Ordered 与 StrategyPrompt 两个入口同时受益（两者共用同一份视图）。
+判据与自证
+新增 toolprior/nilctx_test.go（2 条判据）：
+- TestOrderedNilCtxDoesNotPanic：Ordered(nil) 不 panic、照常返回 1 个工具，且
+  传给工具 Info 的 ctx 非 nil（工具侧常按 ctx 取 trace/超时，拿到 nil 会二次崩溃）；
+- TestStrategyPromptNilCtxDoesNotPanic：提示词入口同口径。
+判据有牙齿（逐条指向修复前实现 4e5bf75 实测，两条**各自单独跑**——panic 会中止
+整个测试二进制，一起跑会掩盖另一条）：
+| 判据 | 指向基线 4e5bf75 | 修复后 |
+|---|---|---|
+| ① TestOrderedNilCtxDoesNotPanic | 🔴 panic: cannot create context from nil parent | 🟢 PASS |
+| ② TestStrategyPromptNilCtxDoesNotPanic | 🔴 panic: cannot create context from nil parent | 🟢 PASS |
+门禁（取数时刻 2026-12-12 19:20 CST，darwin/arm64）：
+- gofmt -l . 无输出；go vet ./... 通过；
+- golangci-lint v2.14.0 run ./toolprior/... → 0 issues（与共享 CI 同一版本；
+  nil ctx 用变量传入以避开 staticcheck SA1012 对 nil 字面量的误报）；
+- go test ./... -race -count=1 全绿（gatecheck / policy / preset / toolprior /
+  toolsched 5 个包 ok）。
+未核验边界
+- 暴露面按**公开 API 面**计：toolprior.Ordered / StrategyPrompt 在本仓只有测试
+  在调，矩阵内亦无任何仓 import oagentkit/toolgate（origin/main 全量检索），
+  故本改动对矩阵内宿主零影响；「宿主真会传 nil ctx」这一点未核验（无调用方样本）。
+- 本次无新增导出符号，不触发 api-lifecycle 定级登记或声明层更新。
+- 仅 darwin/arm64 实跑，linux 未验证；未跑跨仓端到端（本改动不跨仓）。
+
+### 修复(policy)：未装配审计门默认拒绝（fail-closed）
+
+现象
+policy.Stage(g=nil) 走放行分支（Allow=true，理由「未装配审计门」）。链上看着
+有一环审计门，实际放行一切，且不留任何拒绝理由——事后从留痕里看不出这次调用
+根本没有门。与本仓 README.md/AGENTS.md 承诺的「构造期与执行期一律 fail-closed」
+相反：装配故障的处置方向被写成了放宽。
+根因
+nil 门分支被当作「未装配 = 存量行为 = 放行」处理，那是装饰器时代
+（policy.AuditGate：宿主忘了包一层就没有门）的遗留语义，被直接搬到了 invoke
+链适配器上。invoke 链的存在理由正是「绕不过去」：门没装上必须是拒绝，不该是放行。
+改了什么
+- policy.Stage：g == nil 时默认返回 Allow=false（理由「未装配审计门：按
+  fail-closed 拒绝」），不可重试——重试不会让门自己装上。
+- 新增导出选项 policy.AllowWhenUnassembled()：确无审计门可用的宿主可显式放行，
+  例外写在装配处、可被检索；默认不放行。
+- 未装配时不产生裁决回调（没有门就没有裁决，硬造一条会让回调收到并非策略产出的
+  结论）；拒绝理由留在链留痕 StageResult.Reason 里，审计照样答得出「为什么停」。
+- README.md / AGENTS.md 写清默认与显式例外。
+判据与自证
+- policy/stage_test.go：原 TestStageNilGateDoesNotBlock 拆为
+  TestStageNilGateFailsClosed（默认拒绝、执行体零触达、不可重试）与
+  TestStageNilGateAllowsWhenExplicitlyOptedIn（显式放行仍触达执行体一次）。
+- 判据有牙齿：同一条 TestStageNilGateFailsClosed 指向修复前实现（基线 27d18b9）
+  判红，失败点为「未装配审计门应按 fail-closed 拒绝」；接上 GREEN 后判绿。
+  TestStageNilGateAllowsWhenExplicitlyOptedIn 先在选项尚未接线时判红（失败点
+  「显式声明放行时应放行」），接线后判绿。两条判据各经历一次可复现的红→绿。
+- gofmt -l . 无输出；go vet ./... 通过；go test ./... -race -count=1 全绿
+  （gatecheck / policy / preset / toolprior / toolsched 5 个包 ok）。
+未核验边界
+- 本仓无 api-lifecycle.yaml，未接入 api-lifecycle 定级登记（共享 workflow 的该 job
+  对未接入仓按 info 退出 0，本 PR 上实测 SUCCESS），新增导出符号无需登记；
+  matrix-tools/modules.json 的 toolgate 条目不枚举导出符号，本改动不触发声明层
+  更新。
+- 矩阵内无任何仓 import oagentkit/toolgate（对 15 个仓 main 工作树全量检索
+  oagentkit/toolgate 的 Go 导入，命中只在 toolgate 自身），故默认语义变更对矩阵内
+  宿主零影响。GitHub 代码搜索在本机不可用（对照查询 AuditGate 亦返回空，而该符号
+  确实存在），故未据此下任何结论。
+- policy.AuditGate（装饰器）的 nil 直通**有意保留**：它是「宿主忘了包就没有门」的
+  遗留形态，README/AGENTS 已要求新代码走 invoke 链 Stage。本次只收口链上适配器，
+  装饰器的行为变更另议。
+- 未跑跨仓端到端验证（本改动不跨仓）。
+
+- 构建：依赖地板对齐——github.com/oekit/concurrency v0.49.0 → v0.50.0
+
+跑步机纪律:concurrency v0.50.0(fairness)已发布,verify_tag_floor 要求
+发版时刻地板=当时最新。
+
+
 ## [v0.18.1] — 2026-12-12
 
 ### 修复(toolsched)：调用图校验四类坏形态挂哨兵（oagentkit/toolgate#177）
