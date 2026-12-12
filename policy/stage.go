@@ -20,7 +20,8 @@ import (
 // 文本观察（nil error）——模型可见裁决与理由、可换路，宿主 ReAct 步骤不中断
 // （工具 error 会被 eino ToolsNode 直接上抛炸掉整个步骤）；本适配器（invoke 链）
 // 才是硬中断档——拒绝收口为 DenyError，由宿主显式装配。放行/拒绝结论两面共用
-// verdictDisposition 一张表（#53）。装配可选项见 StageOption / WithMutatingClassifier。
+// verdictDisposition 一张表（#53）。装配可选项见 StageOption / WithMutatingClassifier /
+// AllowWhenUnassembled。
 
 // StageOption Stage 装配可选项。
 type StageOption func(*stageConfig)
@@ -28,6 +29,19 @@ type StageOption func(*stageConfig)
 // stageConfig Stage 装配配置（零值 = 全部缺省）。
 type stageConfig struct {
 	classifyMutating func(tool string) *bool
+	// allowUnassembled 未装配审计门时是否放行。零值 false = fail-closed 拒绝。
+	allowUnassembled bool
+}
+
+// AllowWhenUnassembled 未装配审计门时**显式放行**（放弃 fail-closed 默认）。
+//
+// 默认是拒绝：门没装上属于装配故障，放行方向会把一次故障静默降级成不设防。
+// 确无审计门可用（如本地调试宿主）的调用方必须把这件事写在装配处——
+// 例外出现在代码里才能被检索、被复盘，而不是藏在默认值背后。
+func AllowWhenUnassembled() StageOption {
+	return func(c *stageConfig) {
+		c.allowUnassembled = true
+	}
 }
 
 // WithMutatingClassifier 按实际工具名重算变更标记的分类器（oagentkit/toolgate#85）。
@@ -72,6 +86,13 @@ func WithMutatingClassifier(classify func(tool string) bool) StageOption {
 //
 // 需要人工介入的情形一律不可重试：把「需要人」翻译成「多试几次」是退避语义
 // 最常见的误用，重试风暴会一直撞同一堵墙，且把真正的阻塞点埋在日志里。
+//
+// # 未装配审计门（g == nil）
+//
+// 默认**拒绝**（fail-closed）。门没装上是装配故障，故障的处置方向是收紧：
+// 此前这里走放行分支（理由「未装配审计门」），一道没装上的门照样出现在链上、
+// 实际放行一切，且不留任何拒绝理由——事后从留痕里看不出这次调用没有门。
+// 确无审计门可用的宿主必须显式传 AllowWhenUnassembled()，把例外写在装配处。
 func Stage(g *Gate, op Op, onDecision func(Decision), opts ...StageOption) invoke.Stage {
 	var cfg stageConfig
 	for _, o := range opts {
@@ -81,10 +102,27 @@ func Stage(g *Gate, op Op, onDecision func(Decision), opts ...StageOption) invok
 	return invoke.StageFunc{
 		StageName: name,
 		Fn: func(ctx context.Context, c invoke.Call) (invoke.Verdict, error) {
-			// g 为 nil 视为不放行这道门（未装配审计门 = 存量行为），
-			// 但**不静默**：留痕里仍会有这一环，名称可查。
+			// g 为 nil = 这道门根本没装上。方向是**收紧**：拒绝。
+			//
+			// 此前走放行分支（理由「未装配审计门」），与本仓 README/AGENTS 承诺的
+			// 「构造期与执行期一律 fail-closed」相反：一道没装上的门照样出现在链上、
+			// 实际放行一切，且不留任何拒绝理由——事后从留痕里看不出这次调用没有门。
+			// 装配故障的处置方向只能是拒绝（拒绝可查、故障可修），不能是放行。
+			//
+			// 未装配时不产生裁决回调：没有门就没有裁决，硬造一条会让回调收到
+			// 一条并非策略产出的结论。拒绝理由留在链留痕里（StageResult.Reason），
+			// 审计照样答得出「为什么停」。
 			if g == nil {
-				return invoke.Verdict{Allow: true, Reason: "未装配审计门"}, nil
+				if cfg.allowUnassembled {
+					return invoke.Verdict{
+						Allow:  true,
+						Reason: "未装配审计门（装配处已显式声明放行）",
+					}, nil
+				}
+				return invoke.Verdict{
+					Allow:  false,
+					Reason: "未装配审计门：按 fail-closed 拒绝",
+				}, nil
 			}
 
 			effective := op

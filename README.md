@@ -52,7 +52,7 @@ MIT
 - `invoke` 链（已迁至 `github.com/oagentkit/guardx/invoke`）拿到就绕不过去：`NewChain` 把 Handler 按值收进私有字段且不提供取回
   方法，因此宿主无法拿到裸执行体再绕过门禁。**这条是类型保证的，不是约定**——
   新增能交出执行体的出口即破此不变量。
-- `Stage` 返回 error 按拒绝处理；构造期与执行期一律 fail-closed。
+- `Stage` 返回 error 按拒绝处理；构造期与执行期一律 fail-closed。`Stage(nil, …)` 未装配审计门同样按**拒绝**处理（fail-closed 默认），确无门可用的宿主须显式传 `AllowWhenUnassembled()`。
 - 要复用判定环（例如程序化编排里代码内的 `host.<tool>()` 调用）调
   `guardx/invoke.EvaluateStages`，**不要自己再排一遍环**：环排两份会静默漂移，panic 归口只应
   存在于本仓一处。`Chain.Do` 自己也走这个入口。
