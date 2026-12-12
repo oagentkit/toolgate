@@ -141,13 +141,41 @@ func TestStageReportsDecisionToCallback(t *testing.T) {
 	}
 }
 
-// TestStageNilGateDoesNotBlock 未装配审计门 = 存量行为，放行但环仍在链上。
-func TestStageNilGateDoesNotBlock(t *testing.T) {
+// TestStageNilGateFailsClosed 未装配审计门 = 这道门不存在，按 fail-closed 拒绝。
+//
+// 此前 nil 门走放行分支（Allow=true，理由「未装配审计门」），与本仓 README/AGENTS
+// 承诺的「构造期与执行期一律 fail-closed」相反：一道没装上的门照样出现在链上、
+// 实际放行一切，而且放行不留任何拒绝理由——事后从留痕里看不出这次调用没有门。
+//
+// 方向只能是收紧：门没装上是装配故障，故障的处置方向是拒绝，不是放行。
+func TestStageNilGateFailsClosed(t *testing.T) {
 	hits := 0
 	c := chainWith(t, Stage(nil, Op{Type: OpToolCall, Mode: ModeAuto, Mutating: Mutating(false)}, nil), &hits)
 
+	_, err := c.Do(context.Background(), invoke.Call{Name: "t"})
+	if err == nil {
+		t.Fatal("未装配审计门应按 fail-closed 拒绝")
+	}
+	if hits != 0 {
+		t.Fatalf("被拒调用不得触达执行体，实得 %d 次", hits)
+	}
+	if invoke.Retryable(err) {
+		t.Fatal("装配故障不可重试：重试不会让门自己装上")
+	}
+	if got := c.Stages(); len(got) != 1 || got[0] == "" {
+		t.Fatalf("审计环仍应在链上可见，实得 %v", got)
+	}
+}
+
+// TestStageNilGateAllowsWhenExplicitlyOptedIn 确需「无门即放行」的宿主不受
+// fail-closed 默认影响——但放行必须写在装配处、可被检索，不能是默认。
+func TestStageNilGateAllowsWhenExplicitlyOptedIn(t *testing.T) {
+	hits := 0
+	c := chainWith(t, Stage(nil, Op{Type: OpToolCall, Mode: ModeAuto, Mutating: Mutating(false)}, nil,
+		AllowWhenUnassembled()), &hits)
+
 	if _, err := c.Do(context.Background(), invoke.Call{Name: "t"}); err != nil {
-		t.Fatalf("未装配审计门应放行（存量行为），实得 %v", err)
+		t.Fatalf("显式声明放行时应放行，实得 %v", err)
 	}
 	if hits != 1 {
 		t.Fatalf("放行后应触达执行体一次，实得 %d", hits)
