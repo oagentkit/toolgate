@@ -78,8 +78,8 @@ github.com/oagentkit/mcpkit v0.16.1 h1:9hG8st6KraeZDUjA5Zz0HCVW0aL5cl4+Xp+pOG01d
 github.com/oagentkit/mcpkit v0.16.1/go.mod h1:3lQSWqPWvOAA4k21rljV6IGAhRi7Xe3Kc91LaXcuPtg=
 github.com/oagentkit/toolname v0.2.1 h1:NN7kCLLOpPgZEoaNXRwUSD9xf/6Huxg6D/c7yqxxZ+c=
 github.com/oagentkit/toolname v0.2.1/go.mod h1:3/bguO314dsrjqWVQwpiARwkVCUqurSk/Q7HLpYW0jY=
-github.com/oekit/concurrency v0.50.0 h1:dAqTqCFR21Z1UuhpI2ZAcZERPDuRY439Y02MKdol2so=
-github.com/oekit/concurrency v0.50.0/go.mod h1:BEOIgbO6mPEruWFZuBTnwegUAf81maMILfwQMbG7SSM=
+github.com/oekit/concurrency v0.51.0 h1:vwUtCrobOE482iIRe7rJD8HfpHVAPNrQZREkUmvlfU0=
+github.com/oekit/concurrency v0.51.0/go.mod h1:BEOIgbO6mPEruWFZuBTnwegUAf81maMILfwQMbG7SSM=
 github.com/oekit/pkg v0.82.0 h1:9RKfC0nCadF9Ltvfjn+f+6LuSnF87HzOJiJlNtfjOnk=
 github.com/oekit/pkg v0.82.0/go.mod h1:Cr6sJpBX2a0gAIgLa32+NY69h/UZtuN6L1ZdXtP9upo=
 github.com/onsi/ginkgo v1.6.0/go.mod h1:lLunBs/Ym6LB5Z9jYTR76FiuTmxDTDusOGeTQH+WWjE=
