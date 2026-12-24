@@ -2,6 +2,7 @@ package gatecheck
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/oagentkit/guardx/sandbox"
 	"github.com/oagentkit/toolgate/policy"
@@ -148,13 +149,40 @@ func (m *Managed) Check(ctx context.Context, req Request) Decision {
 		// 没额外要求 ⇒ 取真后端自报的档位（要求「至少达到它自己的水平」）。
 		minLevel = m.Inner.Level()
 	}
-	return Check(ctx, m.Gate, m.Registry, Request{
+	eff := effectiveEgress(m.Egress, req.Egress)
+	d := Check(ctx, m.Gate, m.Registry, Request{
 		Op:       req.Op,
 		MinLevel: minLevel,
 		Budget:   req.Budget,
-		Egress:   effectiveEgress(m.Egress, req.Egress),
+		Egress:   eff,
 		Program:  req.Program,
 	})
+	if d.Outcome != OutcomeProceed {
+		return d
+	}
+	// 判谁跑谁（「判据与执行焊死」不变量，AGENTS.md 硬规则）：包级 Check 的
+	// 档位/出口两维度判在 registry.Resolve 选出的后端上——同级多后端登记时
+	// 它可以是**另一个对象**（Resolve 取登记序首个满足者），而本受管后端的
+	// 执行恒发生在 m.Inner（Exec 委派目标，见下）。判 A 跑 B 等于策略在真实
+	// 执行面上未兑现——「策略写着只经代理、实际自由出网」。registry 面
+	// （满足档位/预算的后端是否存在、审批门裁决）维持包级判定；
+	// 档位与出口两维度按**实际执行的后端**复核。
+	if m.Inner.Level() < minLevel {
+		return Decision{
+			Outcome: OutcomeLevelShort,
+			Reason: fmt.Sprintf("受管后端隔离档位 %s 达不到要求的 %s（判谁跑谁：执行恒发生在受管后端上，登记簿里更强的后端替代不了它）",
+				m.Inner.Level(), minLevel),
+		}
+	}
+	if eff.Mode != sandbox.EgressUnrestricted {
+		if eerr := eff.SatisfiedBy(m.Inner); eerr != nil {
+			return Decision{
+				Outcome: OutcomeEgressShort,
+				Reason:  "出口策略在受管后端上兑现不了：" + eerr.Error(),
+			}
+		}
+	}
+	return d
 }
 
 // Exec 联合判据 + 委派执行。
