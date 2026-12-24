@@ -74,7 +74,7 @@ func TestManagedExecEgressJudgedOnInner(t *testing.T) {
 	m := NewManaged(inner, gateOf(policy.VerdictAuto),
 		registryOfProviders(
 			judgeProvider{id: "egress-a", level: sandbox.LevelProcess, mode: sandbox.EgressDenied}, // A：先登记
-			fakeProvider{level: sandbox.LevelProcess}, // B=Inner：沉默
+			fakeProvider{level: sandbox.LevelProcess},                                              // B=Inner：沉默
 		), sandbox.LevelNone)
 	m.Egress = sandbox.EgressSpec{Mode: sandbox.EgressDenied}
 	m.OpFunc = autoOp
@@ -127,7 +127,7 @@ func TestManagedCheckLevelShortOnWeakerInner(t *testing.T) {
 	m := NewManaged(inner, gateOf(policy.VerdictAuto),
 		registryOfProviders(
 			judgeProvider{id: "strong-os", level: sandbox.LevelOS, mode: sandbox.EgressDenied}, // 登记簿里有 OS 级
-			fakeProvider{level: sandbox.LevelProcess}, // Inner 只有进程级
+			fakeProvider{level: sandbox.LevelProcess},                                          // Inner 只有进程级
 		), sandbox.LevelOS) // 显式要求 OS 级
 	m.OpFunc = autoOp
 
