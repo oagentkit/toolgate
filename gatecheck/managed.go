@@ -161,17 +161,27 @@ func (m *Managed) Check(ctx context.Context, req Request) Decision {
 		return d
 	}
 	// 判谁跑谁（「判据与执行焊死」不变量，AGENTS.md 硬规则）：包级 Check 的
-	// 档位/出口两维度判在 registry.Resolve 选出的后端上——同级多后端登记时
+	// 档位/预算/出口三维度判在 registry.Resolve 选出的后端上——同级多后端登记时
 	// 它可以是**另一个对象**（Resolve 取登记序首个满足者），而本受管后端的
 	// 执行恒发生在 m.Inner（Exec 委派目标，见下）。判 A 跑 B 等于策略在真实
-	// 执行面上未兑现——「策略写着只经代理、实际自由出网」。registry 面
-	// （满足档位/预算的后端是否存在、审批门裁决）维持包级判定；
-	// 档位与出口两维度按**实际执行的后端**复核。
+	// 执行面上未兑现——「策略写着只经代理、实际自由出网」或「要求了内存闸、
+	// 实际在不兑现内存的后端上裸跑」。registry 面（满足档位/预算的后端是否存在、
+	// 审批门裁决）维持包级判定；档位、预算与出口三维度按**实际执行的后端**复核。
 	if m.Inner.Level() < minLevel {
 		return Decision{
 			Outcome: OutcomeLevelShort,
 			Reason: fmt.Sprintf("受管后端隔离档位 %s 达不到要求的 %s（判谁跑谁：执行恒发生在受管后端上，登记簿里更强的后端替代不了它）",
 				m.Inner.Level(), minLevel),
+		}
+	}
+	// 预算维度同判谁跑谁（issue #215）：包级 Check 的 Resolve 可能选到登记簿里
+	// 另一个能兑现预算的更强后端而放行，但 Exec 恒委派 m.Inner——Inner 兜不住
+	// 的预算项（典型：进程内后端不兑现 MaxMemory，见 sandbox.SupportsBasic）会被
+	// 静默忽略。与档位复核同款 fail-closed：Inner 兑现不了即拒绝（level_short）。
+	if !providerSupportsBudget(m.Inner, req.Budget) {
+		return Decision{
+			Outcome: OutcomeLevelShort,
+			Reason:  "受管后端兑现不了预算要求（判谁跑谁：执行恒发生在受管后端上，登记簿里更强的后端替代不了它）",
 		}
 	}
 	if eff.Mode != sandbox.EgressUnrestricted {
@@ -183,6 +193,17 @@ func (m *Managed) Check(ctx context.Context, req Request) Decision {
 		}
 	}
 	return d
+}
+
+// providerSupportsBudget 报告后端能否兑现这组预算（与 guardx/sandbox 的
+// Registry.Resolve 判定同口径）：实现 sandbox.Capable 的后端按 supports 判；
+// 未实现者缺省只兑现基本三闸、不兑现内存（sandbox.SupportsBasic）。
+// 缺省落在保守一侧——漏声明得到的是「兜不住」，不是「兜得住」。
+func providerSupportsBudget(p sandbox.Provider, b sandbox.Budget) bool {
+	if c, ok := p.(sandbox.Capable); ok {
+		return c.Supports(b)
+	}
+	return sandbox.SupportsBasic(b)
 }
 
 // Exec 联合判据 + 委派执行。
