@@ -306,6 +306,14 @@ type Result struct {
 // 前序失败不阻断后续；ctx 取消或 StopAfter 成功后，未启动任务记 Skipped——
 // 「未启动」含等并发名额期间被 ctx 取消者（从未执行只有一种归类，toolgate#121）。
 func (s *Scheduler) Execute(ctx context.Context, tasks []Task) []Result {
+	// nil ctx 兜底（toolgate#216，与 toolprior 的 nil ctx 纪律同口径）：宿主把 nil ctx
+	// 传进来（配置缺失、默认值未填）时公开 API 不得崩溃——此前它原样进 runner，
+	// launchMore 读 r.ctx.Err() 直接 nil 接口调用 SIGSEGV。nil ctx 的语义就是「没有
+	// ctx」⇒ 按 context.Background() 处置（无值、无取消），同时保证传给 Task.Run 的
+	// ctx 非 nil（工具侧常按 ctx 取 trace/超时，拿到 nil 会二次崩溃）。
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	calls := make([]Call, len(tasks))
 	for i, t := range tasks {
 		calls[i] = t.Call
