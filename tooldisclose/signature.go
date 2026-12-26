@@ -26,8 +26,10 @@
 //     而**改名会改变 JSON 键名**——那等于把一个参数悄悄换掉。故报错。
 //   - Required 里点名了一个 Properties 中不存在的参数。schema 本身不自洽。
 //     故报错——静默忽略的话，这个参数对模型就是不存在的，而宿主以为它必填。
-//   - 退化占位 schema（Properties 为 nil）。那是「尚未取回 schema」的形态，
+//   - 退化占位 schema（`Schema.IsDegenerate()`，即 Type 为 DegenerateType），
+//     或未声明 schema（Type 为空串，属于「忘了填」）。那是「尚未取回 schema」的形态，
 //     此时派生出一个空签名会让程序跑起来却什么都不传，比报错更坏。故报错。
+//     无参工具（Type 为 "object" 且 Properties 为空）是合法形态，正常派生出 `ping()`。
 //
 // 三者都返回错误而不是产出一个看似能用的字符串：本包的纪律是宁可装配失败，
 // 也不让一个「看起来能用、实际不对」的东西进到模型面前。
@@ -79,10 +81,13 @@ func SignatureOf(t Tool) (string, error) {
 	if ident == "" {
 		return "", errors.Wrap(ErrSchemaNotDerivable, "工具名规整不出合法标识符", "tool", name)
 	}
-	// 退化占位：schema 尚未取回。此时派生空签名会让程序照跑、宿主收不到任何参数，
-	// 表现为「工具调了但什么都没传」——比当场报错难查得多。
-	if len(t.Schema.Properties) == 0 {
-		return "", errors.Wrap(ErrSchemaNotDerivable, "schema 无参数定义（退化占位或本就无参）", "tool", name)
+	// 退化占位：schema 尚未取回（Type 为 DegenerateType）；或 schema 未声明
+	//（Type 为空串）。此时派生空签名会让程序照跑、宿主收不到任何参数，表现为
+	//「工具调了但什么都没传」——比当场报错难查得多。
+	// 无参工具（Type "object"、Properties 为空）是合法形态，照常派生出 `ping()`
+	//（issue #214：此前按 len(Properties)==0 判退化，把合法的无参工具一并拒了）。
+	if t.Schema.IsDegenerate() || t.Schema.Type == "" {
+		return "", errors.Wrap(ErrSchemaNotDerivable, "schema 是退化占位或未声明（Type 为空）", "tool", name)
 	}
 
 	inProps := func(p string) bool {
