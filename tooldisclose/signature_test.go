@@ -104,18 +104,51 @@ func TestSignatureOfRejectsDuplicateRequired(t *testing.T) {
 	}
 }
 
-// TestSignatureOfRejectsDegenerateSchema 退化占位（无参数定义）必须报错。
+// TestSignatureOfRejectsDegenerateSchema 退化占位（Schema.IsDegenerate）、
+// 未声明 schema（零值：Type 为空串）与空名必须报错。
 //
 // 此时派生空签名会让程序照跑、宿主收不到任何参数，表现为「工具调了但什么都没传」，
 // 比当场报错难查得多。
 func TestSignatureOfRejectsDegenerateSchema(t *testing.T) {
 	for _, tl := range []Tool{
 		{Name: "t", Schema: Schema{Type: DegenerateType}},
-		{Name: "t", Schema: Schema{Type: "object"}},
+		{Name: "t"}, // Schema 零值：Type 为空串 = 忘了填
 		{Name: ""},
 	} {
-		if _, err := SignatureOf(tl); err == nil {
-			t.Fatalf("退化/空 schema 应报错，实得 nil：%+v", tl)
+		_, err := SignatureOf(tl)
+		if err == nil {
+			t.Fatalf("退化/未声明 schema 或空名应报错，实得 nil：%+v", tl)
+		}
+		if !errors.Is(err, ErrSchemaNotDerivable) {
+			t.Fatalf("应归口 ErrSchemaNotDerivable，实得 %v", err)
+		}
+	}
+}
+
+// TestSignatureOfAllowsZeroParamObjectSchema 合法的无参工具（Type "object"、
+// Properties 为空）派生出 `ping()`，而不是被当作退化占位拒绝（issue #214）。
+//
+// 与 ptc.parseSignature 的 `name()` 形态往返一致：开括号后括号内为空，解析器
+// 直接返回无参形态。
+func TestSignatureOfAllowsZeroParamObjectSchema(t *testing.T) {
+	for _, tl := range []Tool{
+		{Name: "ping", Schema: Schema{Type: "object"}},
+		{Name: "ping", Schema: Schema{Type: "object", Properties: map[string]Param{}}},
+		toolWith("ping", nil),
+	} {
+		got, err := SignatureOf(tl)
+		if err != nil {
+			t.Fatalf("合法的无参工具不应报错（%+v）：%v", tl, err)
+		}
+		if got != "ping()" {
+			t.Fatalf("无参工具应派生出 ping()，实得 %q", got)
+		}
+		open := strings.IndexByte(got, '(')
+		if open <= 0 || !strings.HasSuffix(got, ")") {
+			t.Fatalf("形态应为 name() 形态，实得 %q", got)
+		}
+		if strings.TrimSpace(got[open+1:len(got)-1]) != "" {
+			t.Fatalf("无参形态括号内应为空（ptc.parseSignature 直接返回无参），实得 %q", got)
 		}
 	}
 }
