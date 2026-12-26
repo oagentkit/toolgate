@@ -2,6 +2,69 @@
 
 > 本文件由 `matrix-tools/scripts/gen_changelogs.py` 从 git 历史生成，按 tag 切段、取每段内的 conventional commit 渲染。
 
+## [v0.19.2] — 2026-12-26
+
+### 修复(toolsched)：Execute 对 nil ctx 按 context.Background() 处置，不再崩溃
+
+Execute(nil, tasks) 此前把 nil ctx 原样塞进 runner，launchMore 读 r.ctx.Err()
+触发 nil 接口方法调用 SIGSEGV（公开 API 遇 nil ctx 裸崩，与 toolprior 已立的
+nil ctx 纪律一仓两判）。
+入口按 context.Background() 兜底（同 toolprior 口径）：无值、无取消，同时保证
+传给 Task.Run 的 ctx 非 nil，工具侧按 ctx 取 trace/超时不会二次崩溃。
+新增 toolsched/nilctx_test.go（含依赖链任务）钉住不 panic、正常执行与 ctx 非 nil。
+Closes #216
+
+### 修复(gatecheck)：Managed.Check 按实际执行的 Inner 复核预算维度
+
+判谁跑谁不变量此前只复核了档位与出口两维度，漏了预算：包级 Check 的
+registry.Resolve 可选中登记簿里另一个能兑现预算的更强后端而放行，但
+Managed.Exec 恒委派 m.Inner，Inner 兜不住的预算项（典型：进程内后端不兑现
+MaxMemory）被静默忽略（fail-open）。
+补第三维：按 m.Inner 复核合成后的 Budget（Capable 断言 + SupportsBasic 缺省，
+与 guardx/sandbox 同口径），兜不住即返回 OutcomeLevelShort（fail-closed）。
+新增 issue_215_test.go 覆盖缺陷场景、合法装配与任意预算项。
+Closes #215
+
+### 修复(tooldisclose)：无参工具 schema 不再被当作退化占位拒绝
+
+SignatureOf 原先按 len(Properties)==0 判退化占位，把合法的无参工具
+（Schema{Type:"object"}、Properties 为空）一并拒绝；改为只拒绝
+Schema.IsDegenerate()（Type 为 DegenerateType）与未声明 schema（Type 为空串），
+无参工具正常派生出 ping()，与 ptc.parseSignature 的 name() 形态一致。
+Closes #214
+
+- 杂务(deps)：依赖地板追到最新——github.com/oagentkit/guardx v0.34.2
+
+| 依赖 | 现地板 | 抬到 |
+|---|---|---|
+| `github.com/oagentkit/guardx` | `v0.34.1` | `v0.34.2` |
+| `github.com/oagentkit/mcpkit` | `v0.16.2` | `v0.16.3` |
+## 为什么
+矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD
+（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。
+oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。
+## 兼容性实测
+本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
+与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。
+无站点生成物（该仓不需要）
+
+- 杂务(deps)：依赖地板追到最新——github.com/oekit/pkg v0.90.0
+
+| 依赖 | 现地板 | 抬到 |
+|---|---|---|
+| `github.com/oekit/pkg` | `v0.89.1` | `v0.90.0` |
+## 为什么
+矩阵的**发版时刻地板时效**门禁（`verify_tag_floor --ref HEAD`）要求：各仓 HEAD
+（= 下次发版会发出去的内容）的依赖地板，相对那一刻的依赖最新版本，不能已落后。
+oekit 基座与矩阵模块都在高频发版 ⇒ 地板是**跑步机**，落后一格就会判红。
+## 兼容性实测
+本工具在提交前跑完 `go build` / `go vet` / `go test -race -count=1 ./...`（全绿才提交）
+与 `go mod tidy -diff`（无漂移）⇒ 改动**只影响依赖版本**，零行为差异。
+只改 `go.mod` / `go.sum` ⇒ 不需要 CHANGELOG **条目**（版本段由发版的 `prewrite` 生成；本仓已有待发版段时，同 PR 会把它重刷到含本次提交——见 PR 正文「待发版段」一节）。
+无站点生成物（该仓不需要）
+
+
 ## [v0.19.1] — 2026-12-24
 
 ### 新增(invoke)：补搬迁兼容壳——Deprecated 转发 guardx/invoke,旧 import 路径恢复编译（agent#68）
