@@ -514,7 +514,9 @@ func runGuarded(ctx context.Context, t *Task) (string, error) {
 	})
 	var pe *async.PanicError
 	if errors.As(err, &pe) {
-		err = errors.Newf("toolsched: 任务 %q 执行体 panic: %v", t.ID, pe.Value)
+		// 用 %w 链回 pe：类型与 Stack 必须留给宿主（errors.As 可取），
+		// 只保留 Value 会让 panic 现场只剩一行文案（审计 2026-12-11）。
+		err = errors.Wrapf(pe, "toolsched: 任务 %q 执行体 panic", t.ID)
 	}
 	return out, err
 }

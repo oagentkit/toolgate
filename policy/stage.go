@@ -48,8 +48,16 @@ func AllowWhenUnassembled() StageOption {
 // 通常传 agentrun.IsMutatingTool（变异动词段表在调用方侧，policy 不跨模块
 // 依赖）。未提供时模板的 Mutating 原样生效——模板也未标记（nil）的 tool_call
 // 由 Decide fail-safe 升人审。
+//
+// classify 为 nil 与未提供等价：不装配分类器，沿用「未提供」分支（模板标记
+// 原样生效，未知工具由 Decide fail-safe 升人审）。此前把 nil 原样包进闭包，
+// 判定环每次调用都在 classify(tool) 上 nil 解引用 panic——装配处的空函数值
+// 应退化为「没有分类器」，而不是让每次调用崩在判定里。
 func WithMutatingClassifier(classify func(tool string) bool) StageOption {
 	return func(c *stageConfig) {
+		if classify == nil {
+			return
+		}
 		c.classifyMutating = func(tool string) *bool {
 			b := classify(tool)
 			return &b
