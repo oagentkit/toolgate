@@ -172,10 +172,15 @@ type Gate struct {
 	arbiter Arbiter
 }
 
-// NewGate 构造；p 为 nil 用内置基座。
+// NewGate 构造；p 为 nil 用内置基座。a 为 nil 或 typed-nil（接口非 nil、
+// 持有 nil 指针）时按「未配置仲裁器」处置——灰区 fail-safe 升人审，而不是
+// 在 Arbitrate 上 nil 解引用 panic。
 func NewGate(p *Policy, a Arbiter) *Gate {
 	if p == nil {
 		p = DefaultPolicy()
+	}
+	if isNilValue(a) {
+		a = nil
 	}
 	return &Gate{policy: p, arbiter: a}
 }
