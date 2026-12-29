@@ -6,7 +6,7 @@ toolchain go1.27.2
 
 require (
 	github.com/cloudwego/eino v0.9.24
-	github.com/oagentkit/mcpkit v0.16.6
+	github.com/oagentkit/mcpkit v0.16.7
 	github.com/oagentkit/toolname v0.2.2
 	github.com/oekit/concurrency v0.55.6
 	github.com/oekit/pkg v0.94.0
