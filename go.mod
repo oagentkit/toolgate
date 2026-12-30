@@ -9,7 +9,7 @@ require (
 	github.com/oagentkit/mcpkit v0.16.7
 	github.com/oagentkit/toolname v0.2.2
 	github.com/oekit/concurrency v0.55.7
-	github.com/oekit/pkg v0.94.2
+	github.com/oekit/pkg v0.94.3
 	gopkg.in/yaml.v3 v3.0.1
 )
 
