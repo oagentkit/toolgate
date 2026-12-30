@@ -15,6 +15,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -81,8 +82,8 @@ func NewTable() *Table { return &Table{} }
 // 运行期才炸的 nil Tool 难排查。首读即冻结快照，故须按"构建期写入"契约在
 // 首次 Ordered/StrategyPrompt 之前完成全部 Add（重置快照，防御违约态旧视图）。
 func (t *Table) Add(e Entry) *Table {
-	if e.Tool == nil {
-		panic("toolprior: Entry.Tool 不能为 nil")
+	if isNilTool(e.Tool) {
+		panic("toolprior: Entry.Tool 不能为 nil 或 typed-nil（接口非 nil、持有 nil 指针）——注册期放行会在首读 Info 时解引用 panic")
 	}
 	t.entries = append(t.entries, e)
 	t.mu.Lock()
@@ -94,6 +95,21 @@ func (t *Table) Add(e Entry) *Table {
 
 // Len 当前条目数。
 func (t *Table) Len() int { return len(t.entries) }
+
+// isNilTool 报告工具是否为 nil 或 typed-nil（接口非 nil、持有 nil 指针）：
+// 只判 e.Tool == nil 会放行 typed-nil，首读 sortedEntries 调 Tool.Info 时
+// 在 nil 接收者上 panic（「注册期配置错误尽早暴露」的承诺落空）。
+func isNilTool(t tool.BaseTool) bool {
+	if t == nil {
+		return true
+	}
+	rv := reflect.ValueOf(t)
+	switch rv.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface, reflect.Func:
+		return rv.IsNil()
+	}
+	return false
+}
 
 // resolvedEntry 一条经 Info 解析的注册项（排序视图元素）。
 type resolvedEntry struct {
