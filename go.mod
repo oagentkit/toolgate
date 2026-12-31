@@ -8,8 +8,8 @@ require (
 	github.com/cloudwego/eino v0.9.24
 	github.com/oagentkit/mcpkit v0.16.8
 	github.com/oagentkit/toolname v0.2.2
-	github.com/oekit/concurrency v0.55.7
-	github.com/oekit/pkg v0.94.3
+	github.com/oekit/concurrency v0.55.8
+	github.com/oekit/pkg v0.94.4
 	gopkg.in/yaml.v3 v3.0.1
 )
 
