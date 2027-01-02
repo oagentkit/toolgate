@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/oagentkit/toolname"
+	"github.com/oagentkit/toolgate/toolname"
 	"github.com/oekit/pkg/errors"
 )
 

@@ -13,6 +13,7 @@
 `gatecheck/`
 `preset/`
 `tooldisclose/`
+`toolname/`   ← 工具名 → 程序内可用标识符的唯一规则（IsJSIdent / Normalize）；原独立仓 oagentkit/toolname 于 2027-01-02 并回（toolgate#251）
 ```
 
 ## 硬规则
@@ -20,7 +21,7 @@
 ### 分层与依赖
 
 - 依赖严格自底向上，**禁止反向依赖**。本仓是 tier 2，只允许依赖 tier ≤ 2 的仓。
-- 本仓依赖的矩阵内仓：`guardx`、`mcpkit`、`toolname`（tooldisclose 的签名净化单源，toolgate#189 收编件）。
+- 本仓依赖的矩阵内仓：`guardx`、`mcpkit`（原 `toolname` 已于 2027-01-02 并回本仓为子包 `toolgate/toolname`，不再单独依赖，toolgate#251）。
 - 改 module 路径必须同步：全部 import、go.mod、README 安装行。
 
 ### 错误处理
